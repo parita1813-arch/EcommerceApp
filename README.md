@@ -1,97 +1,176 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Ecommerce App (React Native - Assignment)
 
-# Getting Started
+Mini e-commerce app built with React Native (JavaScript) to demonstrate API integration, pagination, pull-to-refresh, navigation, offline support, and robust UI states.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Assignment Coverage
 
-## Step 1: Start Metro
+- Product listing screen with image, title, price, brand, and category
+- Pagination using infinite scroll (`FlatList` + `onEndReached`)
+- Pull to refresh (`RefreshControl`)
+- Product detail screen with stack navigation
+- Offline support with cached list and detail data
+- Error handling for API failures, loading states, and empty states
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Tech Stack
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+- React Native CLI
+- React Navigation (`@react-navigation/native`, `@react-navigation/native-stack`)
+- Axios for API calls
+- AsyncStorage for local caching
+- NetInfo for connectivity handling
+
+## Public API
+
+- Base URL: `https://dummyjson.com`
+- Product list: `/products?limit=10&skip=0`
+- Product detail: `/products/:id`
+
+Response payloads are normalized in the service layer before rendering.
+
+## Setup and Run
+
+### Prerequisites
+
+- Node.js and npm
+- React Native environment setup completed
+- Android Studio emulator or physical device
+
+### Install dependencies
 
 ```sh
-# Using npm
+npm install
+```
+
+### Start Metro
+
+```sh
 npm start
-
-# OR using Yarn
-yarn start
 ```
 
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
+### Run Android
 
 ```sh
-# Using npm
 npm run android
-
-# OR using Yarn
-yarn android
 ```
 
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+### Run iOS (macOS only)
 
 ```sh
 bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
 bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
 npm run ios
-
-# OR using Yarn
-yarn ios
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+## Project Structure
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+```text
+EcommerceApp/
+  App.js
+  index.js
+  src/
+    components/
+      ProductCard.js
+      StateView.js
+    navigation/
+      AppNavigator.js
+    screens/
+      ProductListScreen.js
+      ProductDetailScreen.js
+    services/
+      api.js
+      cache.js
+    utils/
+      network.js
+```
 
-## Step 3: Modify your app
+### Folder responsibility
 
-Now that you have successfully run the app, let's make changes!
+- `components`: reusable presentational UI blocks
+- `screens`: screen-level business flow and state
+- `services`: API and local storage access
+- `navigation`: app route definitions
+- `utils`: shared helpers (for example network-state helper)
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## Implementation Approach
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+### API handling
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+- All network requests are isolated in `src/services/api.js`.
+- Product data is normalized before exposing it to UI.
+- Keeping API code outside screens improves readability and testability.
 
-## Congratulations! :tada:
+### State management
 
-You've successfully run and modified your React Native App. :partying_face:
+- Local screen state via React hooks (`useState`, `useEffect`, `useCallback`, `useRef`).
+- Reason: this assignment scope is small; introducing global state would add unnecessary complexity.
+- Managed states include:
+  - list loading, refresh loading, pagination loading
+  - offline/online state
+  - error state and cached data fallback
 
-### Now what?
+### Pagination strategy
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+- Page size is fixed and subsequent pages use `skip = currentItems.length`.
+- `onEndReached` is guarded to avoid duplicate calls while loading.
+- Loading footer is shown during page fetch.
 
-# Troubleshooting
+### Pull-to-refresh strategy
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+- Refresh clears previous list errors and reloads from first page.
+- Updated first-page data is persisted to cache.
 
-# Learn More
+### Offline support
 
-To learn more about React Native, take a look at the following resources:
+- Connectivity status is tracked using NetInfo.
+- Last successful list and product detail payloads are saved in AsyncStorage.
+- Offline behavior:
+  - if cache exists: show cached content with offline indicator
+  - if cache does not exist: show graceful error state
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+### Error handling strategy
+
+- Full-screen state for initial load failure (with retry)
+- Non-blocking banner for pagination failures on populated list
+- Detail screen error fallback with retry action
+- Empty state when no products are available
+
+## Data Flow Overview
+
+```mermaid
+flowchart TD
+  listScreen[ListScreen] --> apiService[apiService]
+  apiService --> listScreen
+  listScreen --> cacheService[cacheService]
+  cacheService --> listScreen
+  netInfo[netInfo] --> listScreen
+  detailScreen[DetailScreen] --> apiService
+  detailScreen --> cacheService
+  netInfo --> detailScreen
+```
+
+## Test Scenarios (Manual)
+
+- Open app online: first product page loads
+- Scroll to bottom: next page appends
+- Pull to refresh: first page reloads
+- Open product detail: correct product info is shown
+- Disable internet:
+  - list shows cached products (if available)
+  - detail shows cached product (if available)
+- Trigger API issue:
+  - list shows error state/banner
+  - detail shows error + retry action
+
+## Known Limitations
+
+- Cache does not currently have TTL/expiration policy
+- No search/filter/sort features (out of assignment scope)
+- Minimal automated tests; focus is implementation clarity
+
+## Future Enhancements
+
+- Add cache expiration (TTL) to keep data fresh
+- Add unit and integration tests for services and screens
+- Improve UI with skeleton loaders for better UX
+- Add search and filtering for products
+- Optimize FlatList performance for large datasets
